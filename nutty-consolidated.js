@@ -289,8 +289,8 @@ end`));
   local pulsar=replace('armannit4','Hardened Construction Wall Turret','Construction wall; T3 assist, range 100',tachyon,pulsarSlot)
   if pulsar then
    local nano=defs.armnanotct3 or {}
-   pulsar.activatewhenbuilt=false
-   pulsar.onoffable=false
+   pulsar.activatewhenbuilt=true
+   pulsar.onoffable=true
    pulsar.canattack=false
    pulsar.weapons={}
    pulsar.weapondefs={}
