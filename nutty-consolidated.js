@@ -83,7 +83,7 @@
      local alias='wmod_quiet_'..key
      u.weapondefs[alias]=silent u[key]=alias
     end\n   end\n  end\n end\nend"));
-    definitionChunks.push(compactLua(`do
+    definitionSources.push(compactLua(`do
  local defs=UnitDefs or {}
  for name,u in pairs(defs) do
   local cp=u.customparams or {}
