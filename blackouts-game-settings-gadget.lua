@@ -18,11 +18,16 @@ local turretLinks = {}
 
 for id, def in pairs(UnitDefs) do
     if def.speed == 0 then
-        for _, slot in ipairs(def.weapons or {}) do
-            local weapon = WeaponDefs[slot.weaponDef]
-            if weapon and weapon.type ~= "Shield" then
-                turretDefs[id] = true
-                break
+        local params = def.customParams or {}
+        if params.blackouts_wall then
+            turretDefs[id] = true
+        else
+            for _, slot in ipairs(def.weapons or {}) do
+                local weapon = WeaponDefs[slot.weaponDef]
+                if weapon and weapon.type ~= "Shield" then
+                    turretDefs[id] = true
+                    break
+                end
             end
         end
     end
@@ -53,7 +58,8 @@ function gadget:UnitCreated(unitID, unitDefID, unitTeam, builderID)
 
     local builder = builderID and UnitDefs[GetUnitDefID(builderID)]
     local builderParams = builder and builder.customParams or {}
-    local grantXP = builderParams.blackouts_grant_turret_xp and not params.blackouts_wall
+    local cortexWallXP = builderParams.blackouts_commander == "cor" and params.blackouts_wall
+    local grantXP = (builderParams.blackouts_grant_turret_xp and not params.blackouts_wall) or cortexWallXP
     if turretDefs[unitDefID] and (grantXP or builderParams.blackouts_return_turret_xp) then
         turretLinks[unitID] = { builderID = builderID, grantXP = grantXP }
     end
