@@ -144,6 +144,15 @@ end`));
   cordrag=true,corfdrag=true,corfort=true,cormwall=true,cortyrant=true,
   legdrag=true,legfdrag=true,legfort=true,legforti=true,legrwall=true,
  }
+ -- The hardened T3 construction turrets receive their commander's XP,
+ -- but do not return XP to the commander.
+ for _,name in ipairs({'armnanotct3','cornanotct3','legnanotct3'}) do
+  local turret=UnitDefs[name]
+  if turret then
+   turret.customparams=turret.customparams or {}
+   turret.customparams.blackouts_commander_xp_turret=1
+  end
+ end
  for name in pairs(walls) do
   local wall=UnitDefs[name]
   if wall then
