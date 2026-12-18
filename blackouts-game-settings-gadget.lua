@@ -19,7 +19,7 @@ local turretLinks = {}
 for id, def in pairs(UnitDefs) do
     if def.speed == 0 then
         local params = def.customParams or {}
-        if params.blackouts_wall then
+        if params.blackouts_wall or params.blackouts_commander_xp_turret then
             turretDefs[id] = true
         else
             for _, slot in ipairs(def.weapons or {}) do
@@ -58,12 +58,17 @@ function gadget:UnitCreated(unitID, unitDefID, unitTeam, builderID)
 
     local builder = builderID and UnitDefs[GetUnitDefID(builderID)]
     local builderParams = builder and builder.customParams or {}
-    -- Hardened construction walls must never receive or return turret XP,
-    -- regardless of which faction's commander built them.
+    -- Hardened walls remain excluded. The three hardened T3 construction
+    -- turrets are a deliberate exception: they receive commander XP, but
+    -- never return XP to the commander.
     local isMarkedWall = params.blackouts_wall ~= nil and params.blackouts_wall ~= false
-    local grantXP = builderParams.blackouts_grant_turret_xp and not isMarkedWall
-    local returnXP = builderParams.blackouts_return_turret_xp and not isMarkedWall
-    if turretDefs[unitDefID] and not isMarkedWall and (grantXP or returnXP) then
+    local isCommanderConstructionTurret = params.blackouts_commander_xp_turret ~= nil
+        and params.blackouts_commander_xp_turret ~= false
+    local grantXP = isCommanderConstructionTurret and builderParams.blackouts_commander
+        or (builderParams.blackouts_grant_turret_xp and not isMarkedWall)
+    local returnXP = builderParams.blackouts_return_turret_xp
+        and not isMarkedWall and not isCommanderConstructionTurret
+    if turretDefs[unitDefID] and (isCommanderConstructionTurret or (not isMarkedWall and (grantXP or returnXP))) then
         turretLinks[unitID] = { builderID = builderID, grantXP = grantXP }
     end
 
@@ -90,7 +95,9 @@ function gadget:UnitFinished(unitID)
             * (tonumber(params.inheritcreationxpmultiplier) or 1)
         SetUnitExperience(unitID, inheritedXP)
     end
-    if params.blackouts_return_turret_xp and not (UnitDefs[GetUnitDefID(unitID)].customParams or {}).blackouts_wall then
+    local finishedParams = (UnitDefs[GetUnitDefID(unitID)].customParams or {})
+    if params.blackouts_return_turret_xp and not finishedParams.blackouts_wall
+        and not finishedParams.blackouts_commander_xp_turret then
         -- Count only XP earned after the initial grant.
         link.previousXP = GetUnitExperience(unitID) or 0
     else
