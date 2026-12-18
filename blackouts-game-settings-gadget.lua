@@ -60,7 +60,9 @@ function gadget:UnitCreated(unitID, unitDefID, unitTeam, builderID)
     local builderParams = builder and builder.customParams or {}
     local cortexWallXP = builderParams.blackouts_commander == "cor" and params.blackouts_wall
     local grantXP = (builderParams.blackouts_grant_turret_xp and not params.blackouts_wall) or cortexWallXP
-    if turretDefs[unitDefID] and (grantXP or builderParams.blackouts_return_turret_xp) then
+    -- Marked walls are excluded from Armada turret XP links in either direction.
+    local returnXP = builderParams.blackouts_return_turret_xp and not params.blackouts_wall
+    if turretDefs[unitDefID] and (grantXP or returnXP) then
         turretLinks[unitID] = { builderID = builderID, grantXP = grantXP }
     end
 
@@ -87,7 +89,7 @@ function gadget:UnitFinished(unitID)
             * (tonumber(params.inheritcreationxpmultiplier) or 1)
         SetUnitExperience(unitID, inheritedXP)
     end
-    if params.blackouts_return_turret_xp then
+    if params.blackouts_return_turret_xp and not (UnitDefs[GetUnitDefID(unitID)].customParams or {}).blackouts_wall then
         -- Count only XP earned after the initial grant.
         link.previousXP = GetUnitExperience(unitID) or 0
     else
