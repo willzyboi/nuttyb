@@ -156,21 +156,32 @@ end`));
    local name=faction..'com'..(level==1 and '' or 'lvl'..level)
    local commander=UnitDefs[name]
    if commander then
+    commander.customparams=commander.customparams or {}
     local params=commander.customparams
     local parents=params.parentsinheritxp or ''
     local children=params.childreninheritxp or ''
+    local function addType(value,kind)
+     if value:find(kind,1,true) then return value end
+     return (value..' '..kind):gsub('^%s+','')
+    end
+    -- All commanders receive XP from mobile units they build and pass XP to them.
+    parents=addType(parents,'MOBILEBUILT')
+    children=addType(children,'MOBILEBUILT')
     if faction=='leg' then
      params.blackouts_return_turret_xp=nil
      params.blackouts_grant_turret_xp=nil
-     params.parentsinheritxp=parents:find('TURRET',1,true) and parents or parents..' TURRET'
-     params.childreninheritxp='TURRET'
+     parents=addType(parents,'TURRET')
+     children=addType(children,'TURRET')
      params.inheritxpratemultiplier=params.inheritxpratemultiplier or 0.5
-    else
+    elseif faction=='arm' then
+     -- Armada weapon turrets use the dedicated gadget; marked walls stay excluded.
      if parents:find('TURRET',1,true) then params.blackouts_return_turret_xp=1 end
      if children:find('TURRET',1,true) then params.blackouts_grant_turret_xp=1 end
-     params.parentsinheritxp=parents:gsub('TURRET','')
-     params.childreninheritxp=children:gsub('TURRET','')
+     parents=parents:gsub('TURRET','')
+     children=children:gsub('TURRET','')
     end
+    params.parentsinheritxp=parents
+    params.childreninheritxp=children
    end
   end
  end
