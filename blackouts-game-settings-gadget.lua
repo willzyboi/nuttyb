@@ -58,11 +58,12 @@ function gadget:UnitCreated(unitID, unitDefID, unitTeam, builderID)
 
     local builder = builderID and UnitDefs[GetUnitDefID(builderID)]
     local builderParams = builder and builder.customParams or {}
-    local cortexWallXP = builderParams.blackouts_commander == "cor" and params.blackouts_wall
-    local grantXP = (builderParams.blackouts_grant_turret_xp and not params.blackouts_wall) or cortexWallXP
-    -- Marked walls are excluded from Armada turret XP links in either direction.
-    local returnXP = builderParams.blackouts_return_turret_xp and not params.blackouts_wall
-    if turretDefs[unitDefID] and (grantXP or returnXP) then
+    -- Hardened construction walls must never receive or return turret XP,
+    -- regardless of which faction's commander built them.
+    local isMarkedWall = params.blackouts_wall ~= nil and params.blackouts_wall ~= false
+    local grantXP = builderParams.blackouts_grant_turret_xp and not isMarkedWall
+    local returnXP = builderParams.blackouts_return_turret_xp and not isMarkedWall
+    if turretDefs[unitDefID] and not isMarkedWall and (grantXP or returnXP) then
         turretLinks[unitID] = { builderID = builderID, grantXP = grantXP }
     end
 
