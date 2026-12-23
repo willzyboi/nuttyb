@@ -640,6 +640,7 @@ end`));
 
     field('Arsenal rules',[['will','Willboizy’s custom arsenal'],['community','Community NuttyB arsenal']],c.profile,v=>{c.profile=v;});
     field('Difficulty',[['normal','Normal'],['custom','My own settings'],['easy','Easy - 1.3x health'],['medium','Medium - 1.5x health']],c.difficulty||'normal',v=>{applyDifficultyPackage(v);});
+    field('Performance effects', [['1','Light · custom T4 effects'],['2','Medium · T4 + Raptor weapon effects'],['3','Heavy · all-unit effects']], String(c.extras.performanceLevel ?? 3), v=>{c.extras.performanceLevel=Number(v);save();});
     controls.append(el('p','hint','The Starfall fix applies to every difficulty package.'));
     for(const [id,label] of [['rebalance','Rebalance standard Ragnarok, Calamity and Starfall']]){
       const l=el('label','tweak-row'),box=el('input');box.type='checkbox';box.checked=!!c.extras[id];box.addEventListener('change',()=>{c.extras[id]=box.checked;save();});l.append(box,el('span','',label));controls.append(l);
