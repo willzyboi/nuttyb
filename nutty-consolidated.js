@@ -30,18 +30,14 @@
   }
   normalizeDifficulty();
   const source = (id) => byId.get(id).source.replaceAll('$HP_MULTIPLIER$', String(id === 'queen-hp-template' ? config.queenHP || 1 : config.raptorHP || 1));
-  const EFFECTS_LUA = (level) => "do\n local level="+level+"\n local custom={steel_dome=true,epic_starfall=true,epic_calamity=true,epic_ragnarok=true,armannit4=true,cordoomt4=true,legbastiont4=true,epic_bastion=true}\n for name,unit in pairs(UnitDefs) do\n  local raptor=name:find('raptor',1,true)~=nil\n  if custom[name] or (level>=2 and raptor) or level>=3 then\n   for _,weapon in pairs(unit.weapondefs or {}) do\n    if level>=2 or weapon.cegtag=='arty-heavy-purple' then weapon.cegtag='' end\n    weapon.smoketrail=false weapon.smoketrailcastshadow=false weapon.camerashake=0\n    if level>=2 then\n     local kind=string.lower(type(weapon.weapontype)=='string' and weapon.weapontype or '')\n     if kind~='shield' then\n      weapon.explosiongenerator=custom[name] and (level==3 and 'custom:laserhit-mini-purple' or 'custom:laserhit-small-purple') or 'custom:laserhit-mini'\n     end\n    end\n   end\n   if level>=3 then unit.leavetracks=false if unit.customparams then unit.customparams.usebuildinggrounddecal=false end end\n  end\n end\nend";
+  const EFFECTS_LUA="do\n local level=3\n local custom={steel_dome=true,epic_starfall=true,epic_calamity=true,epic_ragnarok=true,armannit4=true,cordoomt4=true,legbastiont4=true,epic_bastion=true}\n for name,unit in pairs(UnitDefs) do\n  local raptor=name:find('raptor',1,true)~=nil\n  if custom[name] or (level>=2 and raptor) or level>=3 then\n   for _,weapon in pairs(unit.weapondefs or {}) do\n    if level>=2 or weapon.cegtag=='arty-heavy-purple' then weapon.cegtag='' end\n    weapon.smoketrail=false weapon.smoketrailcastshadow=false weapon.camerashake=0\n    if level>=2 then\n     local kind=string.lower(type(weapon.weapontype)=='string' and weapon.weapontype or '')\n     if kind~='shield' then\n      weapon.explosiongenerator=custom[name] and (level==3 and 'custom:laserhit-mini-purple' or 'custom:laserhit-small-purple') or 'custom:laserhit-mini'\n     end\n    end\n   end\n   if level>=3 then unit.leavetracks=false if unit.customparams then unit.customparams.usebuildinggrounddecal=false end end\n  end\n end\nend";
   const originalGenerate = generate;
   const originalGame = gameCommands;
   const priorities = ['raptor-hp-template','queen-hp-template','main-defs','eco-t3','builders-t3','defences-t3','defences-t4','mini-bosses','mini-bosses-extended','wave-challenge','cross-faction-t2','lrpc-rebalance','eco-t4','rflrpc-t4','air-rework-t4','unit-launchers','geo+walls-t3','mega-nuke'];
-  const compactLuaCache = new Map();
   function compactLua(code) {
-    if (compactLuaCache.has(code)) return compactLuaCache.get(code);
     const tokens=(code.match(/--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*|\[(=*)\[[\s\S]*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][\w]*|0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|\.\.\.|\.\.|==|~=|<=|>=|\S/g)||[]).filter(t=>!t.startsWith('--'));
     let out='',previous='';
     for(const token of tokens){const gap=previous && ((/[\w]$/.test(previous)&&/^[\w]/.test(token))||(previous==='-'&&token==='-')||(previous==='['&&token.startsWith('['))||(previous.endsWith(']')&&token===']')||(/\d$/.test(previous)&&token.startsWith('.'))||(previous.endsWith('.')&&(/^[\d.]/.test(token))));out+=(gap?' ':'')+token;previous=token;}
-    if (compactLuaCache.size >= 500) compactLuaCache.clear();
-    compactLuaCache.set(code, out);
     return out;
   }
   function halfRateEpicDefinitions(code) {
@@ -74,24 +70,16 @@
         catch{window.luaparse.parse(code,{luaVersion:'5.1'});definitionSources.push(code);}
       }else definitionSources.push(code);
     }
-    const performanceLevel = Math.max(1, Math.min(3, Number(state().extras.performanceLevel ?? 3) || 1));
-    definitionSources.push(compactLua(EFFECTS_LUA(performanceLevel)));
+    definitionSources.push(compactLua(EFFECTS_LUA));
     definitionSources.push(compactLua("-- QUEEN_PHASE_STABILITY_START\ndo\n local defs=UnitDefs or {}\n local disabled={armmlv=true,steel_dome=true,legstarfall_scav=true,legministarfall_scav=true,legstarfall=true,legministarfall=true,armvulc=true,corbuzz=true,armminivulc=true,corminibuzz=true,armvulc_scav=true,corbuzz_scav=true,armminivulc_scav=true,corminibuzz_scav=true}\n for name in pairs(disabled) do if defs[name] then defs[name].maxthisunit=0 end end\n for _,u in pairs(defs) do\n  if u.buildoptions then for i=#u.buildoptions,1,-1 do if disabled[u.buildoptions[i]] then table.remove(u.buildoptions,i) end end end\n end\n local u=defs.epic_elysium\n if u then\n  u.maxthisunit=nil\n  u.customparams=u.customparams or {}\n  u.customparams.i18n_en_tooltip='Shield with faint visuals.'\n end\n for _,unit in pairs(defs) do\n  for _,weapon in pairs(unit.weapondefs or {}) do\n   if string.lower(type(weapon.weapontype)=='string' and weapon.weapontype or '')=='shield' and weapon.shield then\n    weapon.shield.alpha=0.03\n    weapon.shield.visiblerepulse=false\n   end\n  end\n end\n -- Keep the engine fallback name consistent with the translated custom name.\n local names={armannit4='Legendary Pulsar',cordoomt4='Legendary Bulwark',legbastiont4='Legendary Bastion',epic_elysium='Epic Elysium',epic_calamity='Epic Calamity',epic_ragnarok='Epic Ragnarok'}\n for name,unit in pairs(defs) do\n  local cp=unit.customparams or {}\n  local label=names[name] or cp.i18n_en_humanname or unit.name\n  if type(label)=='string' and label~='' then\n   unit.name=label\n   unit.customparams=cp\n   cp.i18n_en_humanname=label\n   cp.i18nfromunit=nil\n   cp.i18n_en_tooltip=cp.i18n_en_tooltip or unit.description or unit.tooltip or label\n   unit.description=cp.i18n_en_tooltip\n  end\n end\nend\n-- QUEEN_PHASE_STABILITY_END\n"));
     // Gantries produce constructors and support builders only, including taxed variants.
     definitionSources.push(compactLua("do local defs=UnitDefs or {} for name,factory in pairs(defs) do local gantry=name:find('shltx',1,true) or name:find('gant',1,true) or name:find('apt3',1,true) if gantry and factory.buildoptions then for i=#factory.buildoptions,1,-1 do local unit=defs[factory.buildoptions[i]] local support=unit and (unit.builder==true or (tonumber(unit.workertime) or 0)>0 or unit.canresurrect==true) if not support then table.remove(factory.buildoptions,i) end end end end end"));
-    definitionSources.push(compactLua(`do\n local defs=UnitDefs or {}\n local explosions={}\n local silentCopies={}\n local function copy(t)local n={} for k,v in pairs(t)do n[k]=type(v)=='table' and copy(v) or v end return n end\n if VFS and VFS.DirList and VFS.Include then\n  local ok,system=pcall(VFS.Include,'gamedata/system.lua')\n  if ok and type(system)=='table' then\n   local shared={}\n   for _,path in ipairs(VFS.DirList('weapons/','*.lua',nil,true))do\n    local env={Shared=shared,BAR=BAR,GetFilename=function()return path end} env._G=env setmetatable(env,{__index=system})\n    local loaded,items=pcall(VFS.Include,path,env,VFS_MODES)\n    if loaded and type(items)=='table' then for name,w in pairs(items)do if type(name)=='string' and type(w)=='table' then explosions[string.lower(name)]=w end end end\n   end\n  end\n end\n for unitName,u in pairs(defs)do\n  u.sfxtypes=u.sfxtypes or {}\n  for _,key in ipairs({'pieceexplosiongenerators','crashexplosiongenerators'})do local list=u.sfxtypes[key] or {} for i in pairs(list)do list[i]='blank' end if not next(list) then list[1]='blank' end u.sfxtypes[key]=list end\n  u.weapondefs=u.weapondefs or {}\n  for _,key in ipairs({'explodeas','selfdestructas'})do\n   local name=u[key]\n   local baseName=unitName:gsub('_scav$','') local prefix=baseName:sub(1,3) local suffix=baseName:sub(4) local fusion=(prefix=='arm' or prefix=='cor' or prefix=='leg') and (suffix=='afust3_200' or suffix=='afust4')\n   if not fusion and type(name)=='string' and name~='' then\n    local base=u.weapondefs[string.lower(name)] or explosions[string.lower(name)]\n    if base then
+    definitionSources.push(compactLua(`do\n local defs=UnitDefs or {}\n local explosions={}\n local function copy(t)local n={} for k,v in pairs(t)do n[k]=type(v)=='table' and copy(v) or v end return n end\n if VFS and VFS.DirList and VFS.Include then\n  local ok,system=pcall(VFS.Include,'gamedata/system.lua')\n  if ok and type(system)=='table' then\n   local shared={}\n   for _,path in ipairs(VFS.DirList('weapons/','*.lua',nil,true))do\n    local env={Shared=shared,BAR=BAR,GetFilename=function()return path end} env._G=env setmetatable(env,{__index=system})\n    local loaded,items=pcall(VFS.Include,path,env,VFS_MODES)\n    if loaded and type(items)=='table' then for name,w in pairs(items)do if type(name)=='string' and type(w)=='table' then explosions[string.lower(name)]=w end end end\n   end\n  end\n end\n for unitName,u in pairs(defs)do\n  u.sfxtypes=u.sfxtypes or {}\n  for _,key in ipairs({'pieceexplosiongenerators','crashexplosiongenerators'})do local list=u.sfxtypes[key] or {} for i in pairs(list)do list[i]='blank' end if not next(list) then list[1]='blank' end u.sfxtypes[key]=list end\n  u.weapondefs=u.weapondefs or {}\n  for _,key in ipairs({'explodeas','selfdestructas'})do\n   local name=u[key]\n   local baseName=unitName:gsub('_scav$','') local prefix=baseName:sub(1,3) local suffix=baseName:sub(4) local fusion=(prefix=='arm' or prefix=='cor' or prefix=='leg') and (suffix=='afust3_200' or suffix=='afust4')\n   if not fusion and type(name)=='string' and name~='' then\n    local base=u.weapondefs[string.lower(name)] or explosions[string.lower(name)]\n    if base then
+local silent=copy(base)
+silent.explosiongenerator='custom:blank' silent.cegtag='' silent.camerashake=0
 local cp=u.customparams or {}
 local commander=cp.iscommander or unitName:match('^armcom') or unitName:match('^corcom') or unitName:match('^legcom')
-local copiesForBase=silentCopies[base]
-if not copiesForBase then copiesForBase={} silentCopies[base]=copiesForBase end
-local cacheKey=key..'|'..(commander and '1' or '0')
-local silent=copiesForBase[cacheKey]
-if not silent then
- silent=copy(base)
- silent.explosiongenerator='custom:blank' silent.cegtag='' silent.camerashake=0
- if commander then silent.avoidfeature=true end
- copiesForBase[cacheKey]=silent
-end
+if commander then silent.avoidfeature=true end
 local alias='wmod_quiet_'..key
 u.weapondefs[alias]=silent u[key]=alias
 end\n   end\n  end\n end\nend`));
@@ -647,7 +635,6 @@ end`));
 
     field('Arsenal rules',[['will','Willboizy’s custom arsenal'],['community','Community NuttyB arsenal']],c.profile,v=>{c.profile=v;});
     field('Difficulty',[['normal','Normal'],['custom','My own settings'],['easy','Easy - 1.3x health'],['medium','Medium - 1.5x health']],c.difficulty||'normal',v=>{applyDifficultyPackage(v);});
-    field('Performance effects', [['1','Light · custom T4 effects'],['2','Medium · T4 + Raptor weapon effects'],['3','Heavy · all-unit effects']], String(c.extras.performanceLevel ?? 3), v=>{c.extras.performanceLevel=Number(v);save();});
     controls.append(el('p','hint','The Starfall fix applies to every difficulty package.'));
     for(const [id,label] of [['rebalance','Rebalance standard Ragnarok, Calamity and Starfall']]){
       const l=el('label','tweak-row'),box=el('input');box.type='checkbox';box.checked=!!c.extras[id];box.addEventListener('change',()=>{c.extras[id]=box.checked;save();});l.append(box,el('span','',label));controls.append(l);
