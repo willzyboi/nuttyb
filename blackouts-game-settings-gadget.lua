@@ -15,7 +15,6 @@ local SetUnitExperience = Spring.SetUnitExperience
 local startingFaction = {}
 local turretDefs = {}
 local turretLinks = {}
-local xpReturnLinks = {}
 
 for id, def in pairs(UnitDefs) do
     if def.speed == 0 then
@@ -70,16 +69,7 @@ function gadget:UnitCreated(unitID, unitDefID, unitTeam, builderID)
     local returnXP = builderParams.blackouts_return_turret_xp
         and not isMarkedWall and not isCommanderConstructionTurret
     if turretDefs[unitDefID] and (isCommanderConstructionTurret or (not isMarkedWall and (grantXP or returnXP))) then
-        local builderDefID = builderID and GetUnitDefID(builderID)
-        local builderDef = builderDefID and UnitDefs[builderDefID]
-        turretLinks[unitID] = {
-            builderID = builderID,
-            builderDefID = builderDefID,
-            builderPower = builderDef and builderDef.power or 1,
-            turretPower = def.power or 1,
-            xpRate = tonumber(builderParams.inheritxpratemultiplier) or 1,
-            grantXP = grantXP,
-        }
+        turretLinks[unitID] = { builderID = builderID, grantXP = grantXP }
     end
 
     local faction = startingFaction[unitTeam]
@@ -98,7 +88,7 @@ end
 function gadget:UnitFinished(unitID)
     local link = turretLinks[unitID]
     if not link then return end
-    local builder = link.builderDefID and UnitDefs[link.builderDefID]
+    local builder = UnitDefs[GetUnitDefID(link.builderID)]
     local params = builder and builder.customParams or {}
     if link.grantXP and builder then
         local inheritedXP = (GetUnitExperience(link.builderID) or 0)
@@ -110,45 +100,38 @@ function gadget:UnitFinished(unitID)
         and not finishedParams.blackouts_commander_xp_turret then
         -- Count only XP earned after the initial grant.
         link.previousXP = GetUnitExperience(unitID) or 0
-        xpReturnLinks[unitID] = link
     else
         turretLinks[unitID] = nil
-        xpReturnLinks[unitID] = nil
     end
 end
 
 function gadget:GameFrame(frame)
     if frame % 30 ~= 0 then return end
-    -- Only iterate turrets that actually return XP. Cache UnitDef-derived values
-    -- when the link is created instead of resolving both UnitDefs every 30 frames.
-    for unitID, link in pairs(xpReturnLinks) do
-        local xp = GetUnitExperience(unitID)
-        local builderXP = GetUnitExperience(link.builderID)
-        if xp and builderXP and xp > link.previousXP then
-            local gained = (xp - link.previousXP)
-                * link.turretPower / link.builderPower * link.xpRate
-            SetUnitExperience(link.builderID, builderXP + gained)
-            link.previousXP = xp
+    for unitID, link in pairs(turretLinks) do
+        if link.previousXP then
+            local xp = GetUnitExperience(unitID)
+            local builder = UnitDefs[GetUnitDefID(link.builderID)]
+            if xp and builder and xp > link.previousXP then
+                local turret = UnitDefs[GetUnitDefID(unitID)]
+                local rate = tonumber(builder.customParams.inheritxpratemultiplier) or 1
+                local gained = (xp - link.previousXP) * (turret.power or 1) / (builder.power or 1) * rate
+                SetUnitExperience(link.builderID, (GetUnitExperience(link.builderID) or 0) + gained)
+                link.previousXP = xp
+            end
         end
     end
 end
 
 function gadget:UnitDestroyed(unitID, unitDefID)
     turretLinks[unitID] = nil
-    xpReturnLinks[unitID] = nil
     if not UnitDefs[unitDefID].customParams.blackouts_commander then return end
     local evolvedID = Spring.GetUnitRulesParam(unitID, "unit_evolved")
     for turretID, link in pairs(turretLinks) do
         if link.builderID == unitID then
             if evolvedID then
                 link.builderID = evolvedID
-                link.builderDefID = GetUnitDefID(evolvedID)
-                local evolvedDef = link.builderDefID and UnitDefs[link.builderDefID]
-                link.builderPower = evolvedDef and evolvedDef.power or 1
-                link.xpRate = tonumber(evolvedDef and evolvedDef.customParams.inheritxpratemultiplier) or 1
             else
                 turretLinks[turretID] = nil
-                xpReturnLinks[turretID] = nil
             end
         end
     end
