@@ -34,10 +34,14 @@
   const originalGenerate = generate;
   const originalGame = gameCommands;
   const priorities = ['raptor-hp-template','queen-hp-template','main-defs','eco-t3','builders-t3','defences-t3','defences-t4','mini-bosses','mini-bosses-extended','wave-challenge','cross-faction-t2','lrpc-rebalance','eco-t4','rflrpc-t4','air-rework-t4','unit-launchers','geo+walls-t3','mega-nuke'];
+  const compactLuaCache = new Map();
   function compactLua(code) {
+    if (compactLuaCache.has(code)) return compactLuaCache.get(code);
     const tokens=(code.match(/--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*|\[(=*)\[[\s\S]*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][\w]*|0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|\.\.\.|\.\.|==|~=|<=|>=|\S/g)||[]).filter(t=>!t.startsWith('--'));
     let out='',previous='';
     for(const token of tokens){const gap=previous && ((/[\w]$/.test(previous)&&/^[\w]/.test(token))||(previous==='-'&&token==='-')||(previous==='['&&token.startsWith('['))||(previous.endsWith(']')&&token===']')||(/\d$/.test(previous)&&token.startsWith('.'))||(previous.endsWith('.')&&(/^[\d.]/.test(token))));out+=(gap?' ':'')+token;previous=token;}
+    if (compactLuaCache.size >= 500) compactLuaCache.clear();
+    compactLuaCache.set(code, out);
     return out;
   }
   function halfRateEpicDefinitions(code) {
@@ -78,13 +82,15 @@
     definitionSources.push(compactLua(`do\n local defs=UnitDefs or {}\n local explosions={}\n local silentCopies={}\n local function copy(t)local n={} for k,v in pairs(t)do n[k]=type(v)=='table' and copy(v) or v end return n end\n if VFS and VFS.DirList and VFS.Include then\n  local ok,system=pcall(VFS.Include,'gamedata/system.lua')\n  if ok and type(system)=='table' then\n   local shared={}\n   for _,path in ipairs(VFS.DirList('weapons/','*.lua',nil,true))do\n    local env={Shared=shared,BAR=BAR,GetFilename=function()return path end} env._G=env setmetatable(env,{__index=system})\n    local loaded,items=pcall(VFS.Include,path,env,VFS_MODES)\n    if loaded and type(items)=='table' then for name,w in pairs(items)do if type(name)=='string' and type(w)=='table' then explosions[string.lower(name)]=w end end end\n   end\n  end\n end\n for unitName,u in pairs(defs)do\n  u.sfxtypes=u.sfxtypes or {}\n  for _,key in ipairs({'pieceexplosiongenerators','crashexplosiongenerators'})do local list=u.sfxtypes[key] or {} for i in pairs(list)do list[i]='blank' end if not next(list) then list[1]='blank' end u.sfxtypes[key]=list end\n  u.weapondefs=u.weapondefs or {}\n  for _,key in ipairs({'explodeas','selfdestructas'})do\n   local name=u[key]\n   local baseName=unitName:gsub('_scav$','') local prefix=baseName:sub(1,3) local suffix=baseName:sub(4) local fusion=(prefix=='arm' or prefix=='cor' or prefix=='leg') and (suffix=='afust3_200' or suffix=='afust4')\n   if not fusion and type(name)=='string' and name~='' then\n    local base=u.weapondefs[string.lower(name)] or explosions[string.lower(name)]\n    if base then
 local cp=u.customparams or {}
 local commander=cp.iscommander or unitName:match('^armcom') or unitName:match('^corcom') or unitName:match('^legcom')
-local cacheKey=string.lower(name)..'|'..key..'|'..(commander and '1' or '0')
-local silent=silentCopies[cacheKey]
+local copiesForBase=silentCopies[base]
+if not copiesForBase then copiesForBase={} silentCopies[base]=copiesForBase end
+local cacheKey=key..'|'..(commander and '1' or '0')
+local silent=copiesForBase[cacheKey]
 if not silent then
  silent=copy(base)
  silent.explosiongenerator='custom:blank' silent.cegtag='' silent.camerashake=0
  if commander then silent.avoidfeature=true end
- silentCopies[cacheKey]=silent
+ copiesForBase[cacheKey]=silent
 end
 local alias='wmod_quiet_'..key
 u.weapondefs[alias]=silent u[key]=alias
