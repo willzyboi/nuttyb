@@ -68,6 +68,39 @@
     const result=lines.filter(c=>!/^!bset tweak(?:defs|units)\d* /i.test(c));
     const slots=lines.map(c=>c.match(/^!bset (tweak(defs|units)(\d*)) (\S+)$/i)).filter(m=>m&&m[4]!=='0').sort((a,b)=>(a[2]==='units'?0:1)-(b[2]==='units'?0:1)||Number(a[3]||0)-Number(b[3]||0));
     const unitSources=[],definitionSources=[];
+    // RAPTOR BROOD SQUAD PROFILE (test page only).
+    // BAR's raptor_spawn_defs.lua reads these UnitDef customParams when building
+    // squadSpawnOptionsTable. This adds weighted squads without a new gadget/download.
+    // The work is one-time UnitDef setup; it adds no per-frame processing.
+    definitionSources.push(compactLua(`do
+ local defs=UnitDefs or {}
+ local squads={
+  -- Earlier phase: modest brood groups.
+  raptor_land_swarmer_brood_t2_v1={count=3,min=45,max=150,weight=1,rarity='special'},
+  raptor_allterrain_arty_brood_t2_v1={count=1,min=75,max=190,weight=1,rarity='special'},
+  -- Mid phase: fewer, tougher brood units.
+  raptor_land_swarmer_brood_t3_v1={count=2,min=120,max=280,weight=2,rarity='special'},
+  -- Late phase: single high-tier units, weighted more heavily.
+  raptor_land_swarmer_brood_t4_v1={count=1,min=220,max=999,weight=4,rarity='special'},
+  raptor_allterrain_arty_brood_t4_v1={count=1,min=240,max=999,weight=2,rarity='special'},
+  raptor_air_bomber_brood_t4_v2={count=1,min=260,max=999,weight=2,rarity='special'},
+  raptor_air_bomber_brood_t4_v3={count=1,min=300,max=999,weight=2,rarity='special'},
+  raptor_air_bomber_brood_t4_v4={count=1,min=340,max=999,weight=2,rarity='special'},
+ }
+ for name,p in pairs(squads) do
+  local u=defs[name]
+  if u then
+   u.customparams=u.customparams or {}
+   local cp=u.customparams
+   cp.raptorcustomsquad='1'
+   cp.raptorsquadunitsamount=p.count
+   cp.raptorsquadminanger=p.min
+   cp.raptorsquadmaxanger=p.max
+   cp.raptorsquadweight=p.weight
+   cp.raptorsquadrarity=p.rarity
+  end
+ end
+end`));
     for(const m of slots){const code=compactLua(decodeLua(m[4]));
       if(m[2]==='units'){
         try{window.luaparse.parse('return '+code,{luaVersion:'5.1'});unitSources.push(code);}
